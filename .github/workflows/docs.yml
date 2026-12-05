@@ -1,0 +1,50 @@
+name: docs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: stable
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: generate API documentation
+        run: |
+          mkdir -p site
+          for m in mlkem mldsa slhdsa falcon frodokem hqc mceliece hybrid ed25519 x25519 aes chacha20poly1305 sha2 hmac keccak blake2 argon2 entropy wipe; do
+            nim doc --outdir:site src/pelagic/$m.nim
+          done
+          cp site/mlkem.html site/index.html
+          python3 - <<'PY'
+          import os
+          mods = sorted(f[:-5] for f in os.listdir("site") if f.endswith(".html") and f != "index.html")
+          items = "\n".join(f'<li><a href="{m}.html">pelagic/{m}</a></li>' for m in mods)
+          open("site/index.html", "w").write(f"<!doctype html><meta charset=utf-8><title>pelagic API</title><h1>pelagic API</h1><p>Experimental, not audited.</p><ul>{items}</ul>")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

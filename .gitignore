@@ -1,0 +1,7 @@
+build/
+nimcache/
+*.exe
+
+# Large NIST vectors, fetched by tests/fetch_vectors.sh
+tests/vectors/acvp/slhdsa-sigGen-*
+tests/vectors/acvp/slhdsa-sigVer-*

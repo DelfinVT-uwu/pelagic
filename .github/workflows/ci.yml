@@ -1,0 +1,45 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  portable:
+    name: ${{ matrix.os }}, Nim ${{ matrix.nim }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest, windows-latest]
+        nim: ["2.0.16", "stable"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: ${{ matrix.nim }}
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: nimble testCore
+
+  fast-path:
+    name: x86-64 fast path
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jiro4989/setup-nim-action@v2
+        with:
+          nim-version: stable
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: tests with -d:pelagicSimd
+        run: |
+          for t in tsimd taes taead tsha2 tx25519 ted25519 tmldsa tmldsa_math twycheproof tblake2 tkeccak; do
+            nim c -r -d:release -d:pelagicSimd --outdir:build tests/$t.nim
+          done
+      - name: sanitizers (clang)
+        run: |
+          for t in tsimd taes taead tx25519 ted25519 tblake2 tkeccak; do
+            nim c -r -d:release -d:pelagicSimd --cc:clang \
+              --passC:"-fsanitize=address,undefined -fno-sanitize-recover=undefined" \
+              --passL:"-fsanitize=address,undefined" --outdir:build/san tests/$t.nim
+          done
